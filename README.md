@@ -57,7 +57,6 @@ API 文档：http://localhost:8080/aqi-monitor/swagger-ui.html（Swagger UI）
 │   ├── test_devices_create_full.py    22条（POST 模板）
 │   ├── test_*.py（15个文件）           pytest 共 245 条
 │   ├── 接口功能测试.postman_collection.json  Postman 249条
-│   ├── generate_jmx.py                JMeter .jmx 生成脚本
 │   ├── BUG报告.md                     接口测试发现的 8 个缺陷
 │   ├── 用例设计方法论.md              六大维度 + 等价类 + 边界值
 │   └── 用例设计表_全部接口.md          29端点 设计表
@@ -198,7 +197,7 @@ Postman → Import → 选 `接口功能测试.postman_collection.json` → Run
 
 ### 4. 运行 JMeter 性能测试
 
-运行 `接口测试文件夹/generate_jmx.py` 生成 .jmx 文件 → JMeter 打开 → 逐个场景启动
+在 JMeter 中新建测试计划，配置 5 个场景（详见 `14_接口测试报告.md`）
 
 ## 测试结论
 
