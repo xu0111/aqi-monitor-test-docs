@@ -1,0 +1,1182 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "空气质量大数据监测平台 API",
+    "description": "Air Quality Big Data Monitoring Platform — REST API documentation",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/aqi-monitor",
+      "description": "Embedded / External Tomcat"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "登录注册"
+    },
+    {
+      "name": "Telemetry",
+      "description": "设备数据上报"
+    },
+    {
+      "name": "Devices",
+      "description": "设备管理"
+    },
+    {
+      "name": "Monitoring Points",
+      "description": "监测点管理"
+    },
+    {
+      "name": "Air Quality",
+      "description": "实时+历史AQI数据"
+    },
+    {
+      "name": "Statistics",
+      "description": "统计与排名"
+    },
+    {
+      "name": "Prediction",
+      "description": "AQI预测"
+    },
+    {
+      "name": "Map",
+      "description": "GIS热力图"
+    },
+    {
+      "name": "Admin",
+      "description": "HBase / Hive / 重算"
+    },
+    {
+      "name": "Data Management",
+      "description": "数据导出导入"
+    }
+  ],
+  "paths": {
+    "/api/telemetry": {
+      "post": {
+        "tags": [
+          "Telemetry"
+        ],
+        "summary": "设备数据上报",
+        "description": "设备通过 deviceKey 上报空气质量数据，双写 MySQL + HBase。无需 session。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "上报成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少 deviceKey 或 JSON 解析失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "deviceKey 无效或设备离线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "查询设备列表或单个设备",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "设备ID（可选，不传则返回全部）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "设备列表或单个设备"
+          },
+          "404": {
+            "description": "设备不存在"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "注册新设备（需管理员登录）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "注册成功"
+          },
+          "400": {
+            "description": "名称为空或 deviceKey 重复"
+          },
+          "401": {
+            "description": "未登录"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "更新设备（需管理员登录）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          },
+          "403": {
+            "description": "非管理员"
+          },
+          "404": {
+            "description": "设备不存在"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "删除设备（需管理员登录）",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          },
+          "403": {
+            "description": "非管理员"
+          },
+          "404": {
+            "description": "设备不存在"
+          }
+        }
+      }
+    },
+    "/api/points": {
+      "get": {
+        "tags": [
+          "Monitoring Points"
+        ],
+        "summary": "查询监测点列表或单个监测点",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "监测点ID（可选）"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选，如: 湛江市）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "监测点列表或单个监测点（含关联设备信息，返回含 province/city 字段）"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Monitoring Points"
+        ],
+        "summary": "创建监测点（需管理员登录）",
+        "description": "REAL 类型会自动创建关联设备并返回 deviceKey",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitoringPointInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "创建成功"
+          },
+          "401": {
+            "description": "未登录"
+          },
+          "403": {
+            "description": "非管理员"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Monitoring Points"
+        ],
+        "summary": "更新监测点（需管理员登录）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitoringPointUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          },
+          "403": {
+            "description": "非管理员"
+          },
+          "404": {
+            "description": "监测点不存在"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Monitoring Points"
+        ],
+        "summary": "删除监测点，级联删除关联数据（需管理员登录）",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          },
+          "403": {
+            "description": "非管理员"
+          }
+        }
+      }
+    },
+    "/api/aqi/latest": {
+      "get": {
+        "tags": [
+          "Air Quality"
+        ],
+        "summary": "所有监测点最新AQI",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AirQualityData 数组（含 pointName）"
+          }
+        }
+      }
+    },
+    "/api/aqi/now": {
+      "get": {
+        "tags": [
+          "Air Quality"
+        ],
+        "summary": "指定监测点当前AQI",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "单个 AirQualityData"
+          },
+          "404": {
+            "description": "该监测点无数据"
+          }
+        }
+      }
+    },
+    "/api/aqi/history": {
+      "get": {
+        "tags": [
+          "Air Quality"
+        ],
+        "summary": "历史AQI数据（支持单点、多点或按城市查询）",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "单个监测点ID"
+          },
+          {
+            "name": "pointIds",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "多个监测点ID，逗号分隔"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（无 pointId/pointIds 时可用）"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "开始日期 yyyy-MM-dd"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "结束日期 yyyy-MM-dd"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AirQualityData 数组"
+          }
+        }
+      }
+    },
+    "/api/aqi/trend": {
+      "get": {
+        "tags": [
+          "Air Quality"
+        ],
+        "summary": "聚合趋势数据",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "daily",
+                "monthly",
+                "quarterly"
+              ]
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AQIStatistics 数组"
+          }
+        }
+      }
+    },
+    "/api/aqi/alerts": {
+      "get": {
+        "tags": [
+          "Air Quality"
+        ],
+        "summary": "近期高AQI告警记录",
+        "parameters": [
+          {
+            "name": "minutes",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 43200,
+              "default": 1440
+            },
+            "description": "回溯分钟数，默认1440（24h）"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AQI > 100 的记录（最多50条）"
+          }
+        }
+      }
+    },
+    "/api/statistics": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "超标排名",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "daily",
+                "monthly",
+                "quarterly"
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "daily: yyyy-MM-dd, monthly: yyyy-MM, quarterly: yyyy-Qn"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "排名数组 [ {rank, pointName, exceedanceCount, avgAqi, maxAqi, minAqi} ]"
+          }
+        }
+      }
+    },
+    "/api/statistics/overview": {
+      "get": {
+        "tags": [
+          "Statistics"
+        ],
+        "summary": "首页统计概览",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ totalPoints, onlineDevices, realPoints, todayAvgAqi, alertCount }"
+          }
+        }
+      }
+    },
+    "/api/prediction": {
+      "get": {
+        "tags": [
+          "Prediction"
+        ],
+        "summary": "AQI趋势预测",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 72,
+              "default": 24
+            }
+          },
+          {
+            "name": "pollutant",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aqi",
+                "pm25",
+                "pm10",
+                "o3",
+                "no2",
+                "so2",
+                "co"
+              ],
+              "default": "aqi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ pointId, hours, pollutant, prediction: [{time, aqi, aqiLevel, value}] }"
+          }
+        }
+      }
+    },
+    "/api/prediction/status": {
+      "get": {
+        "tags": [
+          "Prediction"
+        ],
+        "summary": "预测模型状态",
+        "responses": {
+          "200": {
+            "description": "{ modelReady, method }"
+          }
+        }
+      }
+    },
+    "/api/map/heatmap": {
+      "get": {
+        "tags": [
+          "Map"
+        ],
+        "summary": "GIS热力图 GeoJSON",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "按城市过滤（可选）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GeoJSON FeatureCollection（含 AQI 颜色属性）"
+          }
+        }
+      }
+    },
+    "/api/admin/hbase/latest": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "HBase 最新N条记录",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Map 数组"
+          },
+          "503": {
+            "description": "HBase 不可用"
+          }
+        }
+      }
+    },
+    "/api/admin/hbase/range": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "HBase 时间范围查询",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "yyyy-MM-dd'T'HH:mm"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "yyyy-MM-dd'T'HH:mm"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Map 数组（最多200行）"
+          },
+          "503": {
+            "description": "HBase 不可用"
+          }
+        }
+      }
+    },
+    "/api/admin/hive/query": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "执行 Hive HQL 查询",
+        "parameters": [
+          {
+            "name": "hql",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "HQL 语句"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询结果 Map 数组"
+          },
+          "503": {
+            "description": "Hive 不可用"
+          }
+        }
+      }
+    },
+    "/api/admin/hive/daily-ranking": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Hive 日AQI排名",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "yyyy-MM-dd，默认今天"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "排名 Map 数组"
+          },
+          "503": {
+            "description": "Hive 不可用"
+          }
+        }
+      }
+    },
+    "/api/admin/hive/monthly-exceedance": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Hive 月超标统计",
+        "parameters": [
+          {
+            "name": "ym",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "yyyy-MM，默认当月"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "超标统计 Map 数组"
+          },
+          "503": {
+            "description": "Hive 不可用"
+          }
+        }
+      }
+    },
+    "/api/admin/recalculate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "触发历史数据全量重算",
+        "description": "MySQL → HDFS → MapReduce → MySQL 流水线",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "重算任务已启动"
+          },
+          "409": {
+            "description": "已有重算任务在运行"
+          }
+        }
+      }
+    },
+    "/api/admin/recalculate/status": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "重算任务状态",
+        "responses": {
+          "200": {
+            "description": "{ running: boolean, status: string }"
+          }
+        }
+      }
+    },
+    "/api/data/stats": {
+      "get": {
+        "tags": [
+          "Data Management"
+        ],
+        "summary": "数据量统计（按监测点）",
+        "responses": {
+          "200": {
+            "description": "{ pointStats: [...], overview: { totalPoints, totalDevices, totalUsers, totalAqiRecords } }"
+          }
+        }
+      }
+    },
+    "/api/data/export": {
+      "get": {
+        "tags": [
+          "Data Management"
+        ],
+        "summary": "导出数据",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "points",
+                "devices",
+                "users",
+                "aqi",
+                "stats"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "二进制下载（ZIP / JSON / CSV）"
+          }
+        }
+      }
+    },
+    "/api/data/import": {
+      "post": {
+        "tags": [
+          "Data Management"
+        ],
+        "summary": "导入数据（ZIP）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "ZIP 文件"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "导入结果统计 { monitoringPointsInserted, ... totalUpdated }"
+          },
+          "400": {
+            "description": "未上传文件"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Success": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "data": {
+            "description": "响应数据"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "integer"
+          }
+        }
+      },
+      "TelemetryInput": {
+        "type": "object",
+        "required": [
+          "deviceKey"
+        ],
+        "properties": {
+          "deviceKey": {
+            "type": "string",
+            "description": "设备密钥"
+          },
+          "pm25": {
+            "type": "number"
+          },
+          "pm10": {
+            "type": "number"
+          },
+          "o3": {
+            "type": "number"
+          },
+          "no2": {
+            "type": "number"
+          },
+          "so2": {
+            "type": "number"
+          },
+          "co": {
+            "type": "number"
+          }
+        }
+      },
+      "DeviceInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "deviceKey": {
+            "type": "string",
+            "description": "可选，自动生成"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sensor",
+              "gateway"
+            ],
+            "default": "sensor"
+          },
+          "monitoringPointId": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeviceUpdate": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "deviceKey": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "monitoringPointId": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ONLINE",
+              "OFFLINE"
+            ]
+          }
+        }
+      },
+      "MonitoringPointInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "description": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "locationType": {
+            "type": "string",
+            "enum": [
+              "campus",
+              "district"
+            ]
+          },
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "SIMULATED",
+              "REAL"
+            ],
+            "default": "SIMULATED"
+          },
+          "province": {
+            "type": "string",
+            "description": "省份（如: 广东省）"
+          },
+          "city": {
+            "type": "string",
+            "description": "城市（如: 湛江市）"
+          }
+        }
+      },
+      "MonitoringPointUpdate": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "locationName": {
+            "type": "string"
+          },
+          "locationType": {
+            "type": "string"
+          },
+          "dataSource": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string",
+            "description": "省份"
+          },
+          "city": {
+            "type": "string",
+            "description": "城市"
+          }
+        }
+      }
+    }
+  }
+}

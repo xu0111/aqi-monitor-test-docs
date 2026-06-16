@@ -1,0 +1,34 @@
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Allure 报告（可重新生成）
+allure_report/
+allure_results/
+
+# 日志文件
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# JMeter 备份
+*.jmx.bak
+
+# Claude 本地配置
+.claude/
+
+# 临时文件
+*.tmp
+*.temp
