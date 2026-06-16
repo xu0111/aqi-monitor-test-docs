@@ -11,13 +11,12 @@ API 文档：http://localhost:8080/aqi-monitor/swagger-ui.html（Swagger UI）
 |------|------|
 | 测试人员 | 徐华宇 |
 | 测试周期 | 2026-05-31 ~ 2026-06-05 |
-| 测试类型 | 手工功能 + pytest自动化 + Postman接口 + JMeter性能 |
+| 测试类型 | 手工功能 + pytest自动化 + Postman接口 |
 | 被测系统 | http://localhost:8080/aqi-monitor |
 | 测试账号 | admin / admin123 |
 | 手工用例 | 115 条（设计）/ 27 条 REST API（含8条pytest补充），90% 通过 |
 | pytest 自动化 | 245 条（100% 通过，覆盖 29 端点六大维度） |
 | Postman 接口 | 249 条（93.6% 通过，16 条因后端 BUG 阻塞） |
-| JMeter 性能 | 5 场景（QPS 1400+，平均响应 49ms） |
 | 缺陷数 | 15 个（P0=2, P1=4, P2=5, P3=3, P4=1） |
 
 ## 测试环境
@@ -156,7 +155,6 @@ BUG-{MODULE}-{序号}
 | 手工安全测试 | 6 | SQL注入、XSS注入、未登录访问 |
 | pytest 自动化接口测试 | **245** | 六大维度：功能/等价类/边界/异常/权限/响应 |
 | Postman 接口回归测试 | **249** | 29端点一键运行，每条含自动断言 |
-| JMeter 性能测试 | **5场景** | 100~200并发，QPS 1400+ |
 
 ## 缺陷汇总
 
@@ -195,9 +193,9 @@ pytest -v
 
 Postman → Import → 选 `接口功能测试.postman_collection.json` → Run
 
-### 4. 运行 JMeter 性能测试
+### 4. 运行 Selenium/Playwright Web 自动化
 
-在 JMeter 中新建测试计划，配置 5 个场景（详见 `14_接口测试报告.md`）
+Selenium 示例：`python selenium/demo_selenium.py` | Playwright POM：`cd 自动化测试 && pytest -v`
 
 ## 测试结论
 
